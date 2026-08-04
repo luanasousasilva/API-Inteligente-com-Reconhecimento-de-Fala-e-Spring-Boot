@@ -34,14 +34,19 @@ public class TransactionService {
             amount = new BigDecimal(raw);
         }
 
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Amount not found or invalid in command: '" + command + "'");
+        }
+
         TransactionType type = TransactionType.EXPENSE;
         String lower = command.toLowerCase();
-        if (lower.contains("income") || lower.contains("receita") || lower.contains("receive") || lower.contains("received")) {
+        if (lower.contains("income") || lower.contains("receita") || lower.contains("receive") || lower.contains("received") || lower.contains("income")) {
             type = TransactionType.INCOME;
         }
 
-        // description = command without amount and verbs
-        String description = command.replaceAll(amountPattern.pattern(), "").trim();
+        // description = command without amount and common verbs/keywords
+        String description = command.replaceAll(amountPattern.pattern(), "").replaceAll("(?i)add|expense|income|pay|pagar|receita|receber"," ").trim();
+        description = description.replaceAll("\s+"," ");
 
         if (description.length() > 200) description = description.substring(0, 200);
 

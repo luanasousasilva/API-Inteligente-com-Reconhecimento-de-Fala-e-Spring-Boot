@@ -1,8 +1,12 @@
 package com.example.budgeting.controller;
 
 import com.example.budgeting.model.Transaction;
+import com.example.budgeting.service.AiCommandService;
+import com.example.budgeting.service.OpenAiIntentService;
 import com.example.budgeting.service.SpeechService;
 import com.example.budgeting.service.TransactionService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,6 +24,14 @@ public class AudioController {
     private final SpeechService speechService;
     private final TransactionService transactionService;
 
+    @Autowired(required = false)
+    @Nullable
+    private OpenAiIntentService intentService;
+
+    @Autowired(required = false)
+    @Nullable
+    private AiCommandService aiCommandService;
+
     public AudioController(SpeechService speechService, TransactionService transactionService) {
         this.speechService = speechService;
         this.transactionService = transactionService;
@@ -33,11 +45,26 @@ public class AudioController {
 
         String transcription = speechService.transcribe(temp);
 
-        Transaction created = transactionService.createFromCommand(transcription);
-
         Map<String, Object> resp = new HashMap<>();
         resp.put("transcription", transcription);
-        resp.put("transaction", created);
+
+        // Use AI service if available, otherwise fallback
+        if (aiCommandService != null) {
+            try {
+                String aiResponse = aiCommandService.processCommand(transcription);
+                resp.put("ai_response", aiResponse);
+            } catch (Exception e) {
+                resp.put("ai_error", e.getMessage());
+            }
+        }
+
+        // Always try to create a transaction from the command
+        try {
+            var created = transactionService.createFromCommand(transcription);
+            resp.put("transaction", created);
+        } catch (Exception e) {
+            resp.put("parse_error", e.getMessage());
+        }
 
         // cleanup
         temp.delete();
